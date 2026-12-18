@@ -93,6 +93,8 @@ class plugin_manager {
     protected $remotepluginsinfoexact = null;
     /** @var array list of installed plugins $name=>$version */
     protected $installedplugins = null;
+    /** @var array Installed release labels indexed by component. */
+    protected array $installedreleases = [];
     /** @var array list of all enabled plugins $name=>$name */
     protected $enabledplugins = null;
     /** @var array list of all enabled plugins $name=>$diskversion */
@@ -143,6 +145,7 @@ class plugin_manager {
                 static::$singletoninstance->remotepluginsinfoatleast = null;
                 static::$singletoninstance->remotepluginsinfoexact = null;
                 static::$singletoninstance->installedplugins = null;
+                static::$singletoninstance->installedreleases = [];
                 static::$singletoninstance->enabledplugins = null;
                 static::$singletoninstance->presentplugins = null;
                 static::$singletoninstance->plugintypes = null;
@@ -247,31 +250,35 @@ class plugin_manager {
         }
 
         $cache = cache::make('core', 'plugin_manager');
-        $installed = $cache->get('installed');
+        $installed = $cache->get('installedmetadata');
 
         if (is_array($installed)) {
-            $this->installedplugins = $installed;
+            [$this->installedplugins, $this->installedreleases] = $installed;
             return;
         }
 
         $this->installedplugins = [];
 
-        $versions = $DB->get_records('config_plugins', ['name' => 'version']);
-        foreach ($versions as $version) {
-            $parts = explode('_', $version->plugin, 2);
+        $records = $DB->get_records_list('config_plugins', 'name', ['version', 'release'], '', 'id, plugin, name, value');
+        foreach ($records as $record) {
+            if ($record->name === 'release') {
+                $this->installedreleases[$record->plugin] = $record->value;
+                continue;
+            }
+            $parts = explode('_', $record->plugin, 2);
             if (!isset($parts[1])) {
                 // Invalid component, there must be at least one "_".
                 continue;
             }
             // Do not verify here if plugin type and name are valid.
-            $this->installedplugins[$parts[0]][$parts[1]] = $version->value;
+            $this->installedplugins[$parts[0]][$parts[1]] = $record->value;
         }
 
         foreach ($this->installedplugins as $key => $value) {
             ksort($this->installedplugins[$key]);
         }
 
-        $cache->set('installed', $this->installedplugins);
+        $cache->set('installedmetadata', [$this->installedplugins, $this->installedreleases]);
     }
 
     /**
@@ -285,6 +292,17 @@ class plugin_manager {
             return $this->installedplugins[$type];
         }
         return [];
+    }
+
+    /**
+     * Return the installed release label for a component, if recorded.
+     *
+     * @param string $component Full plugin component name.
+     * @return string|null
+     */
+    public function get_installed_release(string $component): ?string {
+        $this->load_installed_plugins();
+        return $this->installedreleases[$component] ?? null;
     }
 
     /**

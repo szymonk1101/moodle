@@ -305,9 +305,11 @@ final class plugin_manager_test extends \advanced_testcase {
         $this->resetAfterTest();
 
         set_config('version', '2026070600', 'orphanexample_name');
+        set_config('release', '1.0', 'orphanexample_name');
         core_plugin_manager::reset_caches();
 
         $plugininfo = core_plugin_manager::instance()->get_plugin_info('orphanexample_name');
+        $this->assertSame('1.0', $plugininfo->releasedb);
 
         $this->assertInstanceOf(\core\plugininfo\orphaned::class, $plugininfo);
         $this->assertSame('orphanexample_name', $plugininfo->component);
@@ -379,6 +381,43 @@ final class plugin_manager_test extends \advanced_testcase {
 
         $info = core_plugin_manager::instance()->get_plugin_info('editor_tiny');
         $this->assertInstanceOf('\core\plugininfo\editor', $info);
+    }
+
+    /**
+     * Installed release labels are independent of version.php and follow cache resets.
+     */
+    public function test_installed_release(): void {
+        $this->resetAfterTest();
+        $manager = core_plugin_manager::instance();
+        $diskrelease = $manager->get_plugin_info('editor_tiny')->release;
+        set_config('release', '1.2.3', 'editor_tiny');
+        set_config('version', '2026070600', 'editor_missingexample');
+        set_config('release', '2.0', 'editor_missingexample');
+        core_plugin_manager::reset_caches();
+
+        $info = $manager->get_plugin_info('editor_tiny');
+        $this->assertSame('1.2.3', $info->releasedb);
+        $this->assertSame($diskrelease, $info->release);
+        $this->assertSame('2.0', $manager->get_plugin_info('editor_missingexample')->releasedb);
+
+        unset_config('release', 'editor_tiny');
+        core_plugin_manager::reset_caches();
+        $this->assertNull($manager->get_plugin_info('editor_tiny')->releasedb);
+    }
+
+    /**
+     * A fresh manager must restore both versions and release labels from the shared cache.
+     */
+    public function test_installed_metadata_from_cache(): void {
+        $this->resetAfterTest();
+        testable_core_plugin_manager::reset_caches(true);
+        $versions = ['editor' => ['cacheexample' => '2026070600']];
+        $releases = ['editor_cacheexample' => '1.2.3'];
+        \cache::make('core', 'plugin_manager')->set('installedmetadata', [$versions, $releases]);
+
+        $manager = testable_core_plugin_manager::instance();
+        $this->assertSame($versions['editor'], $manager->get_installed_plugins('editor'));
+        $this->assertSame('1.2.3', $manager->get_installed_release('editor_cacheexample'));
     }
 
     public function test_get_plugin_info_null_name(): void {

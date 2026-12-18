@@ -49,6 +49,8 @@ abstract class base {
     public $versiondisk;
     /** @var int|string the version of the installed plugin */
     public $versiondb;
+    /** @var string|null Human-readable release of the installed plugin, if recorded. */
+    public ?string $releasedb = null;
     /** @var int|float|string required version of Moodle core  */
     public $versionrequires;
     /** @var array explicitly supported branches of Moodle core  */
@@ -172,8 +174,8 @@ abstract class base {
             $plugin->component   = $plugin->type.'_'.$plugin->name;
             $plugin->rootdir     = null;
             $plugin->displayname = $name;
-            $plugin->versiondb   = $version;
             $plugin->pluginman   = $pluginman;
+            $plugin->load_db_version();
             $plugin->init_is_standard();
             $plugin->init_is_deprecated();
 
@@ -375,8 +377,10 @@ abstract class base {
 
         if (isset($versions[$this->name])) {
             $this->versiondb = $versions[$this->name];
+            $this->releasedb = $this->pluginman->get_installed_release($this->component);
         } else {
             $this->versiondb = null;
+            $this->releasedb = null;
         }
     }
 

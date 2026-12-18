@@ -428,7 +428,13 @@ function upgrade_plugin_savepoint($result, $version, $type, $plugin, $allowabort
         // Something really wrong is going on in the upgrade script
         throw new downgrade_exception($component, $dbversion, $version);
     }
+    // Intermediate savepoints do not represent the release declared in version.php.
+    $metadata = core_plugin_manager::instance()->get_present_plugins($type)[$plugin] ?? null;
+    $release = ($metadata->version ?? null) == $version ? ($metadata->release ?? null) : null;
     set_config('version', $version, $component);
+    if ($release !== null || $dbversion !== false) {
+        set_config('release', $release, $component);
+    }
     upgrade_log(UPGRADE_LOG_NORMAL, $component, 'Upgrade savepoint reached');
 
     // Reset upgrade timeout to default
@@ -799,6 +805,9 @@ function upgrade_plugins($type, $startcallback, $endcallback, $verbose) {
 
         } else if ($installedversion > $plugin->version) {
             throw new downgrade_exception($component, $installedversion, $plugin->version);
+        } else if (isset($plugin->release) && get_config($component, 'release') === false) {
+            // Backfill only when the installed version matches the code on disk.
+            set_config('release', $plugin->release, $component);
         }
     }
 }
@@ -972,6 +981,9 @@ function upgrade_plugins_modules($startcallback, $endcallback, $verbose) {
 
         } else if ($installedversion > $plugin->version) {
             throw new downgrade_exception($component, $installedversion, $plugin->version);
+        } else if (isset($plugin->release) && get_config($component, 'release') === false) {
+            // Backfill only when the installed version matches the code on disk.
+            set_config('release', $plugin->release, $component);
         }
     }
 }
@@ -1151,6 +1163,9 @@ function upgrade_plugins_blocks($startcallback, $endcallback, $verbose) {
 
         } else if ($installedversion > $plugin->version) {
             throw new downgrade_exception($component, $installedversion, $plugin->version);
+        } else if (isset($plugin->release) && get_config($component, 'release') === false) {
+            // Backfill only when the installed version matches the code on disk.
+            set_config('release', $plugin->release, $component);
         }
     }
 

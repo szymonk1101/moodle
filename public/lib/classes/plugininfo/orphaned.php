@@ -79,8 +79,8 @@ class orphaned extends base {
             $plugin->component   = $plugin->type . '_' . $plugin->name;
             $plugin->rootdir     = null;
             $plugin->displayname = $name;
-            $plugin->versiondb   = $version;
             $plugin->pluginman   = $pluginman;
+            $plugin->load_db_version();
             $plugin->init_is_standard();
 
             $return[$name] = $plugin;
