@@ -1401,8 +1401,16 @@ class core_admin_renderer extends plugin_renderer_base {
                     html_writer::div($plugin->get_dir(), 'plugindir text-muted small')
                 );
 
-                $versiondb = new html_table_cell($plugin->versiondb);
-                $versiondisk = $plugin->is_deprecated() ? new html_table_cell() : new html_table_cell($plugin->versiondisk);
+                $versiondb = new html_table_cell(
+                    $plugin->versiondb .
+                    (isset($plugin->releasedb) ? html_writer::div(s($plugin->releasedb), 'pluginrelease text-muted small') : '')
+                );
+                $versiondisk = $plugin->is_deprecated()
+                    ? new html_table_cell()
+                    : new html_table_cell(
+                        $plugin->versiondisk .
+                        (isset($plugin->release) ? html_writer::div(s($plugin->release), 'pluginrelease text-muted small') : '')
+                    );
 
                 if ($isstandard = $plugin->is_standard()) {
                     $row->attributes['class'] .= ' standard';
